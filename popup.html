@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Guru Job Alert</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <div>
+        <p class="brand">Guru Job Alert</p>
+        <h1>New jobs</h1>
+      </div>
+      <label class="switch">
+        <input id="enabled" type="checkbox" />
+        <span>Watching</span>
+      </label>
+    </header>
+    <main>
+      <p id="status" class="status">Loading…</p>
+      <p id="meta" class="quiet"></p>
+      <div class="row">
+        <button id="check" type="button">Check now</button>
+        <button id="open-guru" type="button" class="ghost">Open Guru</button>
+        <button id="settings" type="button" class="ghost">Settings</button>
+      </div>
+      <section>
+        <h2>Sent to Telegram</h2>
+        <div id="recent" class="list"></div>
+      </section>
+      <section>
+        <h2>On Guru now</h2>
+        <div id="board" class="list"></div>
+      </section>
+    </main>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

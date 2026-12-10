@@ -1,0 +1,12 @@
+body {
+  margin: 0;
+}
+
+textarea {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 4px;
+  height: 4px;
+  opacity: 0;
+}

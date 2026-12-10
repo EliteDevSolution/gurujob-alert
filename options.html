@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Guru Job Alert settings</title>
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <p class="brand">Guru Job Alert</p>
+        <h1>Send new Guru jobs to Telegram</h1>
+        <p>Each alert is a job card with Open on Guru and Generate proposal. The proposal is written by OpenAI, then the buttons under that Telegram message copy it.</p>
+      </header>
+
+      <form id="settings">
+        <section>
+          <h2>1. Telegram</h2>
+          <p class="help">Create a bot with <a href="https://t.me/BotFather" target="_blank" rel="noreferrer">BotFather</a>, paste the token, then press Start in your bot chat.</p>
+          <label>Bot token
+            <input id="telegramToken" name="telegramToken" type="password" autocomplete="off" spellcheck="false" placeholder="123456789:AA..." />
+          </label>
+          <label>Chat ID
+            <input id="telegramChatId" name="telegramChatId" inputmode="numeric" placeholder="Filled in after you press Start" />
+          </label>
+          <div class="row">
+            <button type="button" id="detect-chat" class="ghost">Find chat ID</button>
+            <button type="button" id="test-telegram" class="ghost">Send test alert</button>
+            <button type="button" id="reset-webhook" class="ghost">Reset bot connection</button>
+          </div>
+        </section>
+
+        <section>
+          <h2>2. Proposal</h2>
+          <p class="help">Generate proposal writes a quote and puts Copy proposal under the Telegram message. That button copies the full text on this computer. Telegram can only copy 256 characters by itself, so a long quote also gets numbered Copy buttons for your phone.</p>
+          <label>OpenAI API key
+            <input id="openaiKey" name="openaiKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-..." />
+          </label>
+          <label class="show"><input id="show-secrets" type="checkbox" /> Show tokens</label>
+          <div class="split">
+            <label>Model
+              <input id="openaiModel" name="openaiModel" list="models" placeholder="gpt-4o-mini" />
+            </label>
+            <label>Your name
+              <input id="yourName" name="yourName" maxlength="80" placeholder="Used only to sign the quote" />
+            </label>
+          </div>
+          <datalist id="models">
+            <option value="gpt-4o-mini"></option>
+            <option value="gpt-4o"></option>
+            <option value="gpt-4.1-mini"></option>
+            <option value="gpt-4.1"></option>
+          </datalist>
+          <label>Your profile
+            <textarea id="profile" name="profile" maxlength="4000" placeholder="I am a Flutter and iOS developer. I have shipped TestFlight builds, fixed native crashes, and worked with CocoaPods. I send a short daily update. I do not invent tools I have not used."></textarea>
+          </label>
+          <button type="button" id="test-openai" class="ghost">Test OpenAI</button>
+        </section>
+
+        <section>
+          <h2>3. Which Guru jobs</h2>
+          <p class="help">Open Guru once while you are logged in. The extension picks up that session. Checks run in the background. If Guru blocks a silent request, one Guru tab opens behind your current window.</p>
+          <div class="split">
+            <label>Category
+              <select id="categoryId" name="categoryId">
+                <option value="">All categories</option>
+                <option value="1">Programming &amp; Development</option>
+              </select>
+            </label>
+            <label>Other category id
+              <input id="categoryExtra" inputmode="numeric" placeholder="Leave blank to use the list" />
+            </label>
+          </div>
+          <label>Keywords, any match
+            <input id="keywords" name="keywords" placeholder="flutter, ios, react" />
+          </label>
+          <label>Exclude keywords
+            <input id="exclude" name="exclude" placeholder="homework, unpaid, crypto" />
+          </label>
+          <div class="split">
+            <label>Pay
+              <select id="jobType" name="jobType">
+                <option value="any">Any</option>
+                <option value="fixed">Fixed price</option>
+                <option value="hourly">Hourly</option>
+              </select>
+            </label>
+            <label>Max quotes
+              <input id="maxQuotes" name="maxQuotes" type="number" min="0" step="1" placeholder="No limit" />
+            </label>
+            <label>Check every (minutes)
+              <input id="pollMinutes" name="pollMinutes" type="number" min="1" max="30" step="1" value="2" />
+            </label>
+          </div>
+          <label class="check"><input id="enabled" name="enabled" type="checkbox" checked /> Watch and send new jobs</label>
+          <label class="check"><input id="desktopNotifications" name="desktopNotifications" type="checkbox" checked /> Also show a Chrome notification</label>
+          <p class="help">The first check after you save records the jobs already on Guru and does not alert for them. Only jobs that appear later are sent. Chrome's fastest interval is about one minute.</p>
+          <div class="row">
+            <button type="submit">Save and start watching</button>
+            <button type="button" id="reset-baseline" class="ghost">Reset baseline</button>
+          </div>
+        </section>
+      </form>
+      <p id="result" class="result" role="status"></p>
+    </main>
+    <script type="module" src="options.js"></script>
+  </body>
+</html>
