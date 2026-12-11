@@ -4,11 +4,11 @@ import {
   SAMPLE_JOB,
   buildJobKeyboard,
   buildJobMessage,
-  buildProposalKeyboard,
   buildProposalMessage,
   callbackParts,
+  suggestPrice,
 } from "../lib/messages.js";
-import { buildPrompt } from "../lib/openai.js";
+import { buildPrompt, parseProposal } from "../lib/openai.js";
 import { scrapeGuruJobs } from "../lib/scrape.js";
 import { bumpSentToday, defaultState, sentTodayCount } from "../lib/storage.js";
 
@@ -78,25 +78,20 @@ assert(keyboard.inline_keyboard[1][0].callback_data === "gen:2121453", "generate
 assert(buildJobKeyboard(job, { regenerate: true }).inline_keyboard[1][0].callback_data === "reg:2121453", "regenerate");
 
 const short = "Hello, I can fix the TestFlight crash and send you a build today.";
-const shortKeys = buildProposalKeyboard(job, short);
-assert(shortKeys.inline_keyboard[0][0].copy_text.text === short, "short copy");
-assert(shortKeys.inline_keyboard[0][0].callback_data == null, "short button is native copy");
-assertHtml(buildProposalMessage(job, short));
+const proposalMessage = buildProposalMessage(job, short, "750");
+assert(proposalMessage.includes('<a href="https://www.guru.com/work/detail/2121453">Suggested price: USD 750</a>'), proposalMessage);
+assert(proposalMessage.includes(">Open on Guru</a>"), "open link");
+assert(proposalMessage.includes('<pre><code class="language-copy">'), "copy block");
+assert(proposalMessage.includes(short), "quote is inside the copy block");
+assert(!proposalMessage.includes("Copy 1/"), "no numbered copy buttons");
+assertHtml(proposalMessage);
+assert(suggestPrice({ budget: "Fixed Price | $500-$1k" }) === "750", "midpoint price");
+assert(suggestPrice({ budget: "USD 10 – 30" }, "40") === "40", "explicit price wins");
 
-const proposal = cleanProposal(`**Hello**\n\n${"I will trace the crash and fix the launch path. ".repeat(30)}`);
-const longKeys = buildProposalKeyboard({ id: "42", url: "https://www.guru.com/d/jobs/" }, proposal);
-const buttons = longKeys.inline_keyboard.flat();
-for (const button of buttons) {
-  const actions = ["url", "callback_data", "copy_text"].filter((key) => button[key] != null);
-  assert(actions.length === 1, `button should have one action, got ${actions.join(",")}`);
-  if (button.copy_text) {
-    assert(button.copy_text.text.length >= 1 && button.copy_text.text.length <= 256, `copy length ${button.copy_text.text.length}`);
-  }
-  if (button.callback_data) assert(button.callback_data.length <= 64, "callback length");
-}
-const copied = buttons.filter((button) => button.copy_text).map((button) => button.copy_text.text).join("");
-assert(copied === proposal, "numbered copy buttons rebuild the proposal");
-assert(buttons.some((button) => button.callback_data === "cpy:42"), "full copy callback");
+const parsed = parseProposal("PRICE: 1,250\n\nI can start this week.");
+assert(parsed.price === "1250", parsed.price);
+assert(parsed.text === "I can start this week.", parsed.text);
+assert(buildPrompt({ yourName: "", profile: "" }, job).system.includes("PRICE:"), "prompt asks for a price");
 
 assert(chunkText("hello world", 256).join("") === "hello world", "short chunk");
 assert(callbackParts("gen:sample")?.action === "gen", "parse gen");

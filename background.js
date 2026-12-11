@@ -6,7 +6,6 @@ import {
   SAMPLE_JOB,
   buildJobKeyboard,
   buildJobMessage,
-  buildProposalKeyboard,
   buildProposalMessage,
   callbackParts,
 } from "./lib/messages.js";
@@ -138,7 +137,9 @@ async function repairJobLinks() {
   const settings = await loadSettings();
   if (!/^\d+:[A-Za-z0-9_-]{10,}$/.test(settings.telegramToken || "")) return;
   const state = await loadState();
-  if (state.detailLinksRepaired) return;
+  const needLinks = !state.detailLinksRepaired;
+  const needStyle = state.proposalStyle !== 2;
+  if (!needLinks && !needStyle) return;
   for (const [key, message] of Object.entries(state.tgMessages || {})) {
     if (!message?.messageId) continue;
     const id = String(key).split(":")[0];
@@ -146,17 +147,27 @@ async function repairJobLinks() {
     const stored = findStoredJob(state, id) || { id, title: "Guru job" };
     const job = { ...stored, id, url: `https://www.guru.com/work/detail/${id}` };
     const proposal = state.proposals?.[id]?.text;
-    const replyMarkup = key.endsWith(":proposal") && proposal
-      ? buildProposalKeyboard(job, proposal)
-      : buildJobKeyboard(job, { regenerate: Boolean(proposal) });
+    if (needStyle && key.endsWith(":proposal") && proposal) {
+      await tg(settings.telegramToken, "editMessageText", {
+        chat_id: message.chatId,
+        message_id: message.messageId,
+        text: buildProposalMessage(job, proposal, state.proposals?.[id]?.price),
+        parse_mode: "HTML",
+        link_preview_options: { is_disabled: true },
+        reply_markup: { inline_keyboard: [] },
+      }).catch(() => {});
+      continue;
+    }
+    if (!needLinks || key.endsWith(":proposal")) continue;
     await tg(settings.telegramToken, "editMessageReplyMarkup", {
       chat_id: message.chatId,
       message_id: message.messageId,
-      reply_markup: replyMarkup,
+      reply_markup: buildJobKeyboard(job, { regenerate: Boolean(proposal) }),
     }).catch(() => {});
   }
   await withState((current) => {
     current.detailLinksRepaired = true;
+    current.proposalStyle = 2;
     for (const job of [...(current.recent || []), ...(current.lastJobs || []), ...Object.values(current.jobsById || {})]) {
       if (/^\d+$/.test(String(job.id))) job.url = `https://www.guru.com/work/detail/${job.id}`;
     }
@@ -370,9 +381,14 @@ async function generate(id, { force, notify: shouldNotify }) {
   inflight.add(id);
   try {
     let text = !force && existing.proposals?.[id]?.text;
-    if (!text) text = await writeProposal(settings, job);
+    let price = (!force && existing.proposals?.[id]?.price) || "";
+    if (!text) {
+      const written = await writeProposal(settings, job);
+      text = written.text;
+      price = written.price;
+    }
     await withState((state) => {
-      state.proposals[id] = { text, at: Date.now() };
+      state.proposals[id] = { text, price, at: Date.now() };
       rememberJob(state, job);
     });
     let copied = false;
@@ -383,12 +399,12 @@ async function generate(id, { force, notify: shouldNotify }) {
       console.error("clipboard", error);
     }
     if (settings.telegramToken && settings.telegramChatId) {
-      await postProposal(settings, job, text);
+      await postProposal(settings, job, text, price);
     }
     if (shouldNotify) {
       await notify(
         copied ? "Proposal copied" : "Proposal is in Telegram",
-        copied ? job.title : "Clipboard was not updated. Use the copy buttons under the Telegram message.",
+        copied ? job.title : "Clipboard was not updated. Use the copy icon on the Telegram quote.",
       );
     }
     return { ok: true, text, copied };
@@ -397,15 +413,14 @@ async function generate(id, { force, notify: shouldNotify }) {
   }
 }
 
-async function postProposal(settings, job, text) {
+async function postProposal(settings, job, text, price) {
   const state = await loadState();
   const reply = state.tgMessages?.[job.id];
   const sent = await sendTelegramMessage(settings.telegramToken, {
     chat_id: settings.telegramChatId,
-    text: buildProposalMessage(job, text),
+    text: buildProposalMessage(job, text, price),
     parse_mode: "HTML",
     link_preview_options: { is_disabled: true },
-    reply_markup: buildProposalKeyboard(job, text),
     reply_to_message_id: reply?.messageId,
   });
   await withState((current) => {
