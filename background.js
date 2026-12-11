@@ -1,7 +1,7 @@
 import { copyText } from "./lib/clipboard.js";
 import { fitText } from "./lib/format.js";
 import { focusGuruTab, loadGuruJobs } from "./lib/guru.js";
-import { matchesFilters } from "./lib/jobs.js";
+import { jobPageUrl, matchesFilters } from "./lib/jobs.js";
 import {
   SAMPLE_JOB,
   buildJobKeyboard,
@@ -81,6 +81,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
 ensureAlarm();
 startTelegramLoop();
+repairJobLinks().catch((error) => console.error("repair links", error));
 withState((state) => {
   state.scanning = false;
   return state.unread || 0;
@@ -133,6 +134,35 @@ function withState(mutator) {
   return task;
 }
 
+async function repairJobLinks() {
+  const settings = await loadSettings();
+  if (!/^\d+:[A-Za-z0-9_-]{10,}$/.test(settings.telegramToken || "")) return;
+  const state = await loadState();
+  if (state.detailLinksRepaired) return;
+  for (const [key, message] of Object.entries(state.tgMessages || {})) {
+    if (!message?.messageId) continue;
+    const id = String(key).split(":")[0];
+    if (!/^\d+$/.test(id)) continue;
+    const stored = findStoredJob(state, id) || { id, title: "Guru job" };
+    const job = { ...stored, id, url: `https://www.guru.com/work/detail/${id}` };
+    const proposal = state.proposals?.[id]?.text;
+    const replyMarkup = key.endsWith(":proposal") && proposal
+      ? buildProposalKeyboard(job, proposal)
+      : buildJobKeyboard(job, { regenerate: Boolean(proposal) });
+    await tg(settings.telegramToken, "editMessageReplyMarkup", {
+      chat_id: message.chatId,
+      message_id: message.messageId,
+      reply_markup: replyMarkup,
+    }).catch(() => {});
+  }
+  await withState((current) => {
+    current.detailLinksRepaired = true;
+    for (const job of [...(current.recent || []), ...(current.lastJobs || []), ...Object.values(current.jobsById || {})]) {
+      if (/^\d+$/.test(String(job.id))) job.url = `https://www.guru.com/work/detail/${job.id}`;
+    }
+  });
+}
+
 async function ensureAlarm() {
   const settings = await loadSettings();
   chrome.alarms.create("poll", {
@@ -152,6 +182,7 @@ async function saveAndStart(input) {
   });
   await ensureAlarm();
   startTelegramLoop();
+  repairJobLinks().catch((error) => console.error("repair links", error));
   if (/^\d+:[A-Za-z0-9_-]{10,}$/.test(settings.telegramToken)) {
     tg(settings.telegramToken, "setMyCommands", {
       commands: [
@@ -252,6 +283,7 @@ async function deliver(settings, jobs) {
 
 async function publishJob(settings, job) {
   assertTelegram(settings);
+  job.url = jobPageUrl(job);
   const previewCount = await withState((state) => sentTodayCount(state) + 1);
   const sent = await sendTelegramMessage(settings.telegramToken, {
     chat_id: settings.telegramChatId,
@@ -333,6 +365,7 @@ async function generate(id, { force, notify: shouldNotify }) {
   const existing = await loadState();
   const job = id === "sample" ? existing.jobsById?.sample || SAMPLE_JOB : findStoredJob(existing, id);
   if (!job) throw new Error("That job is no longer saved. Check Guru again.");
+  job.url = jobPageUrl(job);
   if (inflight.has(id)) return { ok: false, error: "A proposal for this job is already being written." };
   inflight.add(id);
   try {
@@ -575,7 +608,7 @@ function viewJob(job, state) {
     skills: (job.skills || []).slice(0, 12),
     postedLabel: job.postedLabel || "Recently",
     place: job.locale || job.country || "",
-    url: job.url,
+    url: jobPageUrl(job),
     description: fitText(job.description, 500),
     proposal: state.proposals?.[job.id]?.text || "",
     employer: job.employer || "",

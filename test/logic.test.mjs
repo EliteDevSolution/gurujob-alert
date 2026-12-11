@@ -1,5 +1,5 @@
 import { cleanBotToken, chunkText, cleanProposal, todayKey } from "../lib/format.js";
-import { guruSearchUrl, matchesFilters, normalizeJob, parseGuruPayload } from "../lib/jobs.js";
+import { guruSearchUrl, jobPageUrl, matchesFilters, normalizeJob, parseGuruPayload } from "../lib/jobs.js";
 import {
   SAMPLE_JOB,
   buildJobKeyboard,
@@ -45,7 +45,7 @@ const job = normalizeJob({
 
 assert(job.id === "2121453", "id");
 assert(job.title === "Fix crash & ship", `title ${job.title}`);
-assert(job.url === "https://www.guru.com/d/jobs/fix-crash/2121453", job.url);
+assert(job.url === "https://www.guru.com/work/detail/2121453", job.url);
 assert(job.quotes === 3, "quotes");
 assert(job.avgBid === "USD 17", job.avgBid);
 assert(job.skills.join(",") === "Flutter,CocoaPods", "skills");
@@ -154,6 +154,7 @@ assert(fromDom?.QuoteCount === 3, "dom quotes");
 assert(fromDom?.PostedLabel === "2 hrs ago", fromDom?.PostedLabel);
 assert(fromDom?.Skills?.includes("QuickBooks"), "dom skills");
 assert(String(fromDom?.Url).includes("/jobs/fix-the-app/555111"), "dom url");
+assert(jobPageUrl(normalizeJob(fromDom)) === "https://www.guru.com/work/detail/555111", "detail url");
 
 if (failed) {
   console.error(`${failed} failed`);
